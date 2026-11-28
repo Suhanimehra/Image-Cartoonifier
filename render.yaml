@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: toonvision
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health/ready
+    envVars:
+      - key: MAX_OUTPUT_SIDE
+        value: '1024'
+      - key: PROCESSING_CONCURRENCY
+        value: '1'
+      - key: REQUESTS_PER_MINUTE
+        value: '20'
