@@ -1,17 +1,17 @@
 # ToonVision — Image Stylization Studio
 
-An end-to-end computer vision portfolio project evolving the original Image Cartoonifier. The new service combines OpenCV filtering, adaptive thresholding, Canny edge detection and sampled K-means clustering with a browser-based image workspace.
+An end-to-end computer vision portfolio project evolving the original Image Cartoonifier. The new service combines OpenCV filtering, Canny edge detection, graphite shading, pigment-inspired color washes and sampled K-means clustering with a browser-based image workspace.
 
-## What works in this release (0.2.0)
+## What works in this release (0.5.0)
 
 - Classic cartoon, comic book, pencil sketch and watercolor transformations.
-- Adjustable color clusters, intensity, maximum output dimension and output format.
+- Style-aware color clusters, intensity, quality presets, maximum output dimension and output format.
 - Responsive upload, side-by-side preview and export workspace.
 - PNG, JPEG and WebP input/output; EXIF orientation normalization and alpha compositing.
 - Stateless output responses, bounded image sizes and processing concurrency, per-process request rate limiting.
 - OpenAPI documentation, health endpoints, automated tests and Docker deployment configuration.
 
-Neural inference, React migration, real-photo evaluation and production load testing are future work. This release does not train or use a GAN.
+React migration, real-photo evaluation and production load testing are future work. No pretrained weights or deep learning runtimes are required.
 
 ## Quick start
 

@@ -28,9 +28,6 @@ function applyStyleDefaults(styleId) {
   const useColors = meta.controls?.colors !== false;
   $('colors-group').hidden = !useColors;
   $('colors').disabled = !useColors;
-  const useQuality = meta.controls?.quality !== false;
-  $('quality-group').hidden = !useQuality;
-  $('quality').disabled = !useQuality;
   updateRangeOutputs();
 }
 
@@ -64,7 +61,7 @@ form.addEventListener('submit', async (event) => {
     $('download').href = resultUrl; $('download').download = `toonvision.${format === 'jpeg' ? 'jpg' : format}`; $('download').hidden = false;
     const engine = response.headers.get('X-Engine') || 'classical';
     const quality = response.headers.get('X-Quality') || $('quality').value;
-    $('metadata').textContent = `${response.headers.get('X-Image-Width')} × ${response.headers.get('X-Image-Height')} px · ${response.headers.get('X-Processing-Ms')} ms server processing · ${format.toUpperCase()} · ${engine}${response.headers.get('X-Inference-Side') ? ' (512 px inference)' : ''}${quality === 'fixed' ? ' · fixed model resolution' : ` · ${quality}`}`;
+    $('metadata').textContent = `${response.headers.get('X-Image-Width')} × ${response.headers.get('X-Image-Height')} px · ${response.headers.get('X-Processing-Ms')} ms server processing · ${format.toUpperCase()} · ${engine} · ${quality}`;
     status.textContent = 'Image generated successfully.';
   } catch (error) {
     if (id === generation) status.textContent = error.name === 'AbortError' ? 'Request timed out or was cancelled.' : error.message;
@@ -92,11 +89,9 @@ fetch('/api/v1/styles').then(r => { if (!r.ok) throw new Error(); return r.json(
     styleMeta[style.id] = style;
     select.add(new Option(style.label, style.id));
   }
-  if (styleMeta.anime) $('model-status').textContent = `${styleMeta.anime.label} ready (CPU, 512 px inference).`;
-  else $('model-status').textContent = 'Classical styles available. Neural model is not enabled or ready.';
   applyStyleDefaults(select.value || 'cartoon');
 }).catch(() => {
-  $('model-status').textContent = 'Neural model status unavailable.';
+  $('style-help').textContent = 'Style settings unavailable; default controls remain usable.';
   applyStyleDefaults($('style').value);
 });
 

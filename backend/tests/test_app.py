@@ -185,3 +185,20 @@ def test_graphite_retains_shadow_tones():
     image[:, :48] = 35
     result = process(image, 'sketch', intensity=1)
     assert result[:, 64:].mean() - result[:, :32].mean() > 65
+
+
+@pytest.mark.parametrize('removed_style', ['anime', 'auto'])
+def test_removed_styles_are_rejected(client, removed_style):
+    assert upload(client, style=removed_style).status_code == 422
+
+
+def test_classical_only_service(client):
+    assert client.get('/api/v1/models').status_code == 404
+    assert client.get('/health/ready').json() == {'status': 'ok', 'engine': 'classical'}
+    assert {s['id'] for s in client.get('/api/v1/styles').json()['styles']} == {'cartoon', 'comic', 'sketch', 'watercolor'}
+    response = upload(client)
+    assert response.status_code == 200
+    assert response.headers['x-engine'] == 'classical'
+    assert 'x-inference-side' not in response.headers
+    assert 'x-route' not in response.headers
+    assert 'model-status' not in client.get('/').text

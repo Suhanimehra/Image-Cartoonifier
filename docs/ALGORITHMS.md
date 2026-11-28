@@ -16,4 +16,4 @@ Two-scale bilateral color washes, softly stepped LAB colors, bounded local pigme
 Pillow validates format and size, applies EXIF orientation, composites transparent pixels on white, resizes preserving aspect ratio and converts RGB to BGR. The original resized input and stylized output are linearly blended according to intensity. Encoding creates fresh metadata-free image bytes (not a guarantee of anonymity).
 
 ## Limitations
-Classic cartoon and comic use 8-bit LAB distance. Textured scenes can still lose detail. Sampled clustering trades color fit for computational efficiency. Optional AnimeGANv2 inference is fixed at 512 × 512. Its output uses restrained source-chroma mixing and bounded luminance-detail restoration. Export resizing does not add neural detail. The classical artistic styles approximate physical media; they are not learned painting models.
+Classic cartoon and comic use 8-bit LAB distance. Textured scenes can still lose detail. Sampled clustering trades color fit for computational efficiency. The classical artistic styles approximate physical media; they are not learned painting models.

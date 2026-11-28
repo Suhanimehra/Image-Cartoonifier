@@ -12,5 +12,5 @@ Upload a single JPEG/PNG/WebP; reject unsupported, malformed, animated, oversize
 ## Acceptance
 Each style produces a valid output with bounded dimensions. Invalid requests return safe 4xx responses. Concurrent requests with equal filenames remain isolated. All regression tests pass. Container and hosted service must be independently smoke-tested before release.
 
-## Non-goals for 0.2
-Neural model inference, accounts, cloud image storage, large batch workloads, training models and full React rewrite. These remain separate phases.
+## Non-goals for this release
+Accounts, cloud image storage, large batch workloads and training models are out of scope. A full React rewrite is a separate frontend milestone.
