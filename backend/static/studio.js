@@ -92,7 +92,7 @@ fetch('/api/v1/styles').then(r => { if (!r.ok) throw new Error(); return r.json(
     styleMeta[style.id] = style;
     select.add(new Option(style.label, style.id));
   }
-  if (styleMeta.anime) $('model-status').textContent = 'Neural portrait model ready (CPU, 512 px inference).';
+  if (styleMeta.anime) $('model-status').textContent = `${styleMeta.anime.label} ready (CPU, 512 px inference).`;
   else $('model-status').textContent = 'Classical styles available. Neural model is not enabled or ready.';
   applyStyleDefaults(select.value || 'cartoon');
 }).catch(() => {

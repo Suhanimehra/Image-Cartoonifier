@@ -84,3 +84,49 @@ def test_real_checkpoint_if_installed():
     assert status == 'ready'
     output = engine.generate(np.full((120, 80, 3), 127, np.uint8), 1)
     assert output.shape == (120, 80, 3)
+
+
+class IdentityV3Session:
+    def get_inputs(self):
+        return [SimpleNamespace(name='input', shape=[1, 'height', 'width', 3], type='tensor(float)')]
+
+    def get_outputs(self):
+        return [SimpleNamespace(name='output', shape=[1, 'height', 'width', 3], type='tensor(float)')]
+
+    def run(self, names, inputs):
+        tensor = inputs['input']
+        assert names == ['output'] and tensor.shape == (1, 512, 512, 3)
+        assert tensor.dtype == np.float32 and tensor.flags.c_contiguous
+        assert tensor.min() >= -1 and tensor.max() <= 1
+        return [tensor]
+
+
+def test_v3_roundtrip():
+    image = np.full((80, 32, 3), (10, 100, 240), np.uint8)
+    engine = neural.AnimeV3Engine(IdentityV3Session())
+    assert np.array_equal(engine.generate(image, 1), image)
+    assert np.array_equal(engine.generate(image, 0), image)
+    with pytest.raises(ValueError, match='NHWC'):
+        neural.AnimeV3Engine(IdentitySession())
+
+
+def test_v3_api(monkeypatch):
+    def load(enabled, threads, variant):
+        assert enabled and variant == 'v3'
+        return neural.AnimeV3Engine(IdentityV3Session()), 'ready'
+    monkeypatch.setattr('backend.app.main.load_engine', load)
+    with TestClient(create_app(Settings(neural_enabled=True, neural_variant='v3'))) as client:
+        assert client.get('/api/v1/models').json()['models'][0]['id'] == neural.V3_ID
+        response = client.post('/api/v1/process', files=photo(), data={'style': 'anime'})
+        assert response.status_code == 200
+        assert response.headers['x-engine'] == 'animeganv3'
+        assert Image.open(BytesIO(response.content)).size == (80, 64)
+
+
+def test_real_v3_checkpoint_if_installed():
+    if not (neural.MODEL_DIR / neural.V3_FILENAME).exists():
+        pytest.skip('Optional v3 checkpoint is not installed')
+    pytest.importorskip('onnxruntime')
+    engine, status = neural.load_engine(True, 2, 'v3')
+    assert status == 'ready'
+    assert engine.generate(np.full((120, 80, 3), 127, np.uint8), 1).shape == (120, 80, 3)

@@ -17,7 +17,7 @@ from starlette.staticfiles import StaticFiles
 from .config import Settings
 from .engines import STYLES, process
 from .images import ImageError, decode_image, encode_image
-from .neural import MODEL_ID, SIZE, load_engine
+from .neural import MODEL_ID, V3_ID, SIZE, load_engine
 
 logger = logging.getLogger('toonvision')
 STATIC = Path(__file__).resolve().parents[1] / 'static'
@@ -81,9 +81,11 @@ class RateLimiter:
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
-    app = FastAPI(title='ToonVision', version='0.3.2', description='Stateless classical and optional neural image stylization API')
+    app = FastAPI(title='ToonVision', version='0.3.3', description='Stateless classical and optional neural image stylization API')
     cv2.setNumThreads(1)
-    neural, neural_status = load_engine(settings.neural_enabled, settings.neural_threads)
+    neural, neural_status = load_engine(settings.neural_enabled, settings.neural_threads, settings.neural_variant)
+    selected_model = V3_ID if settings.neural_variant == 'v3' else MODEL_ID
+    model_name = 'AnimeGANv3 JP-face' if settings.neural_variant == 'v3' else 'AnimeGANv2'
     neural_slot = threading.BoundedSemaphore(1)
     slots = threading.BoundedSemaphore(settings.concurrency)
     limiter = RateLimiter(settings.requests_per_minute)
@@ -127,8 +129,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if neural is not None:
             available.append({
                 'id': 'anime',
-                'label': 'Anime portrait (GAN)',
-                'description': 'AnimeGANv2 portrait generator with restrained color and luminance refinement. Fixed 512 px inference; export size does not add neural detail.',
+                'label': f'Anime portrait ({model_name})',
+                'description': f'{model_name} portrait generator. Fixed 512 px inference; export size does not add neural detail.',
                 'parameters': ['intensity'],
                 'defaults': {'colors': 20, 'intensity': 0.85, 'quality': 'balanced'},
                 'controls': {'colors': False, 'quality': False},
@@ -137,7 +139,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get('/api/v1/models')
     def models():
-        return {'models': [{'id': MODEL_ID, 'status': neural_status, 'inference_side': SIZE, 'provider': 'CPUExecutionProvider'}]}
+        return {'models': [{'id': selected_model, 'status': neural_status, 'inference_side': SIZE, 'provider': 'CPUExecutionProvider'}]}
 
     @app.post('/api/v1/process', responses={200: {'content': {'image/png': {}, 'image/jpeg': {}, 'image/webp': {}}}, 413: {'description': 'Upload too large'}, 429: {'description': 'Rate limited or busy'}})
     def transform(
@@ -172,7 +174,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return Response(payload, media_type=mime, headers={
                 'Cache-Control': 'no-store', 'Content-Disposition': f'inline; filename="toonvision.{extension}"',
                 'X-Processing-Ms': f'{(time.perf_counter()-started)*1000:.1f}',
-                'X-Engine': 'animeganv2' if style == 'anime' else 'classical',
+                'X-Engine': neural.engine_name if style == 'anime' else 'classical',
                 'X-Inference-Side': str(SIZE) if style == 'anime' else '',
                 'X-Quality': 'fixed' if style == 'anime' else quality,
                 'X-Image-Width': str(result.shape[1]), 'X-Image-Height': str(result.shape[0]),

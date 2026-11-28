@@ -24,3 +24,11 @@ Review terms before running the download command. The app checks the checksum ag
 ## Verification
 
 Run `python -m pytest backend/tests -q`. Fake-session tests cover the tensor and API contract. Optional real-model smoke test runs only when weights and ONNX Runtime are available; report actual local results and visually assess licensed photos before making CV claims.
+
+## Experimental alternative: AnimeGANv3 JP-face
+
+The optional `NEURAL_MODEL=v3` setting selects an alternative portrait checkpoint, not a guaranteed quality or speed upgrade. The v2 model remains the default. Source: https://huggingface.co/vumichien/AnimeGANv3_JP_face (revision `558481a522604ef620fedb6712bba6c410705dbc`, SHA-256 `1e5f85aa230c64df96278b26bf51bc75d4327156e2f8606e613fa1574d8a6fff`). Upstream: https://github.com/TachibanaYoshino/AnimeGANv3. The model card and upstream restrict use to non-commercial purposes despite the mirror's metadata label. Review terms before downloading; public deployment remains disabled by default.
+
+Run `python scripts/download_anime_model.py --model v3 --accept-noncommercial`, set `ENABLE_NEURAL=1`, `NEURAL_MODEL=v3` and restart. The adapter expects RGB float32 NHWC [-1,1] input/output, with a 512-square padded canvas; startup validates the actual tensor contract and runs a smoke inference. A failed initialization leaves classical processing available. To revert, set `NEURAL_MODEL=v2` and restart. Both model files may remain installed; only the selected checkpoint is loaded.
+
+Compare identical original images at intensity 1.0, then at 0.85. Measure several warm requests with the same output resolution, thread count and format; record median latency and subjective portrait quality. Neither the real v3 checkpoint nor its quality or latency has been verified in the development sandbox. Do not advertise the experimental model as production-validated until the local smoke test and visual comparison succeed.

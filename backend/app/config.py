@@ -19,9 +19,13 @@ class Settings:
     requests_per_minute: int = 20
     neural_enabled: bool = False
     neural_threads: int = 2
+    neural_variant: str = 'v2'
 
     @classmethod
     def from_env(cls):
+        variant = os.getenv('NEURAL_MODEL', 'v2')
+        if variant not in ('v2', 'v3'):
+            raise ValueError('NEURAL_MODEL must be v2 or v3')
         return cls(
             max_upload=integer('MAX_UPLOAD_BYTES', 8 * 1024 * 1024, 1024, 16 * 1024 * 1024),
             max_pixels=integer('MAX_IMAGE_PIXELS', 12_000_000, 64, 25_000_000),
@@ -30,4 +34,5 @@ class Settings:
             requests_per_minute=integer('REQUESTS_PER_MINUTE', 20, 1, 600),
             neural_enabled=os.getenv('ENABLE_NEURAL', '0') == '1',
             neural_threads=integer('NEURAL_THREADS', 2, 1, 4),
+            neural_variant=variant,
         )
