@@ -21,7 +21,7 @@ input.addEventListener('change', () => {
 });
 $('colors').addEventListener('input', () => $('colors-value').value = $('colors').value);
 $('intensity').addEventListener('input', () => $('intensity-value').value = `${Math.round(Number($('intensity').value) * 100)}%`);
-$('style').addEventListener('change', () => { $('colors').disabled = ['sketch','watercolor'].includes($('style').value); });
+$('style').addEventListener('change', () => { $('colors').disabled = ['sketch','watercolor','anime'].includes($('style').value); });
 form.addEventListener('submit', async (event) => {
   event.preventDefault(); if (!input.files[0] || generate.disabled) return;
   const id = ++generation; active = new AbortController(); const controller = active;
@@ -35,7 +35,7 @@ form.addEventListener('submit', async (event) => {
     if (!blob.type.startsWith('image/')) throw new Error('Unexpected server response.');
     resultUrl = URL.createObjectURL(blob); $('result').src = resultUrl; $('result').hidden = false; $('result-empty').hidden = true;
     $('download').href = resultUrl; $('download').download = `toonvision.${format === 'jpeg' ? 'jpg' : format}`; $('download').hidden = false;
-    $('metadata').textContent = `${response.headers.get('X-Image-Width')} × ${response.headers.get('X-Image-Height')} px · ${response.headers.get('X-Processing-Ms')} ms server processing · ${format.toUpperCase()}`;
+    $('metadata').textContent = `${response.headers.get('X-Image-Width')} × ${response.headers.get('X-Image-Height')} px · ${response.headers.get('X-Processing-Ms')} ms server processing · ${format.toUpperCase()} · ${response.headers.get('X-Engine') || 'classical'}${response.headers.get('X-Inference-Side') ? ' (512 px inference)' : ''}`;
     status.textContent = 'Image generated successfully.';
   } catch (error) { if (id === generation) status.textContent = error.name === 'AbortError' ? 'Request timed out or was cancelled.' : error.message; }
   finally { clearTimeout(timer); if (id === generation) { generate.disabled = false; active = undefined; } }
@@ -53,3 +53,10 @@ fetch('/api/v1/capabilities').then(response => {
   if (!select.options.length) select.add(new Option(`${max_output_side} px`, String(max_output_side)));
   if (!select.value) select.selectedIndex = select.options.length - 1;
 }).catch(() => {});
+
+// Only advertise a neural style after the server has verified model inference.
+fetch('/api/v1/styles').then(r => { if (!r.ok) throw new Error(); return r.json(); }).then(({styles}) => {
+  const anime = styles.find(s => s.id === 'anime');
+  if (anime) { $('style').add(new Option(anime.label, anime.id)); $('model-status').textContent = 'Neural portrait model ready (CPU, 512 px inference).'; }
+  else $('model-status').textContent = 'Classical styles available. Neural model is not enabled or ready.';
+}).catch(() => { $('model-status').textContent = 'Neural model status unavailable.'; });

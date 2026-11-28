@@ -9,3 +9,7 @@
 Success: HTTP 200, encoded image body, `Content-Type`, `Cache-Control: no-store`, `X-Processing-Ms`, `X-Image-Width`, `X-Image-Height`, `X-Request-ID`. Error body normally contains `error`: 400 invalid image, 413 oversized upload, 422 invalid settings, 429 rate/capacity, 500 generic processing failure. Infrastructure-level rejections may use other response formats.
 
 No permanent download URL. Browser downloads the returned blob. Legacy `/cartoonify` is not supported by the new service; its frontend is replaced by the new studio.
+
+## Optional neural model
+
+`GET /api/v1/models` reports model ID, status (`disabled`, `unavailable`, `ready`), inference side and provider. `/api/v1/styles` includes `anime` only when ready. `POST /api/v1/process` accepts `style=anime`; `colors` does not affect neural inference. `X-Engine` and `X-Inference-Side` identify processing engine and native inference resolution. Unavailable neural requests return 503; the classical service remains ready. See [model card](MODEL_CARD.md).

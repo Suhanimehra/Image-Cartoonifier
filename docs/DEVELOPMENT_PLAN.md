@@ -9,3 +9,5 @@
 | P4 | Real-photo evaluation, dependency audit, load testing, CI and verified public release | Planned; CI config and benchmark harness exist |
 
 Do not claim GAN training, measured performance improvement or live deployment before verification. Select a neural model only after reviewing code and weight licenses and testing CPU memory/latency. Keep classical service available if neural inference is too costly.
+
+P2 initial milestone: optional AnimeGANv2 CPU integration, checksum-verified installer, model status and UI selection. Real-checkpoint smoke test and quality/latency validation on target hardware are required before closing P2. Public deployment remains classical until licensing and resource checks are complete.

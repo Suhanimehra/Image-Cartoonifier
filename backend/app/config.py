@@ -17,6 +17,8 @@ class Settings:
     max_side: int = 2048
     concurrency: int = 1
     requests_per_minute: int = 20
+    neural_enabled: bool = False
+    neural_threads: int = 2
 
     @classmethod
     def from_env(cls):
@@ -26,4 +28,6 @@ class Settings:
             max_side=integer('MAX_OUTPUT_SIDE', 2048, 256, 2048),
             concurrency=integer('PROCESSING_CONCURRENCY', 1, 1, 4),
             requests_per_minute=integer('REQUESTS_PER_MINUTE', 20, 1, 600),
+            neural_enabled=os.getenv('ENABLE_NEURAL', '0') == '1',
+            neural_threads=integer('NEURAL_THREADS', 2, 1, 4),
         )

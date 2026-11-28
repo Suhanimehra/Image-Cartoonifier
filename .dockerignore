@@ -6,3 +6,7 @@
 .env
 uploads
 cartoonized_images
+
+# Optional model weights must not be baked into public images by default.
+models/*.onnx
+models/*.part
