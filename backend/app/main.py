@@ -80,7 +80,7 @@ class RateLimiter:
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
-    app = FastAPI(title='ToonVision', version='0.2.1', description='Stateless classical computer vision API')
+    app = FastAPI(title='ToonVision', version='0.5.0', description='Stateless classical computer vision image stylization API')
     cv2.setNumThreads(1)
     slots = threading.BoundedSemaphore(settings.concurrency)
     limiter = RateLimiter(settings.requests_per_minute)
@@ -116,14 +116,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get('/api/v1/capabilities')
     def capabilities():
-        return {'max_output_side': settings.max_side}
+        return {'max_output_side': settings.max_side, 'quality_options': ['fast', 'balanced', 'high']}
 
     @app.get('/api/v1/styles')
     def styles():
         return {'styles': [{'id': key, **value} for key, value in STYLES.items()]}
 
     @app.post('/api/v1/process', responses={200: {'content': {'image/png': {}, 'image/jpeg': {}, 'image/webp': {}}}, 413: {'description': 'Upload too large'}, 429: {'description': 'Rate limited or busy'}})
-    def transform(image: UploadFile = File(...), style: Literal['cartoon','comic','sketch','watercolor'] = Form('cartoon'), colors: int = Form(20, ge=2, le=32), intensity: float = Form(0.85, ge=0, le=1), max_side: int = Form(1024, ge=256, le=2048), output_format: Literal['png','jpeg','webp'] = Form('png')):
+    def transform(
+        image: UploadFile = File(...),
+        style: Literal['cartoon','comic','sketch','watercolor'] = Form('cartoon'),
+        colors: int = Form(20, ge=2, le=32),
+        intensity: float = Form(0.85, ge=0, le=1),
+        quality: Literal['fast', 'balanced', 'high'] = Form('balanced'),
+        max_side: int = Form(1024, ge=256, le=2048),
+        output_format: Literal['png','jpeg','webp'] = Form('png'),
+    ):
         if max_side > settings.max_side:
             raise HTTPException(422, 'Requested output resolution exceeds server limit.')
         if not slots.acquire(blocking=False):
@@ -134,12 +142,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if len(data) > settings.max_upload:
                 raise HTTPException(413, 'Image exceeds upload size limit.')
             decoded = decode_image(data, settings, max_side)
-            result = process(decoded, style, colors, intensity)
+            result = process(decoded, style, colors, intensity, quality)
             payload, mime = encode_image(result, output_format)
             extension = 'jpg' if output_format == 'jpeg' else output_format
             return Response(payload, media_type=mime, headers={
                 'Cache-Control': 'no-store', 'Content-Disposition': f'inline; filename="toonvision.{extension}"',
                 'X-Processing-Ms': f'{(time.perf_counter()-started)*1000:.1f}',
+                'X-Engine': 'classical',
+                'X-Quality': quality,
                 'X-Image-Width': str(result.shape[1]), 'X-Image-Height': str(result.shape[0]),
             })
         except ImageError as exc:
