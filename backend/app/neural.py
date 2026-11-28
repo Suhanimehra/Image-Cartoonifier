@@ -67,7 +67,16 @@ class AnimeEngine:
         tensor, crop = preprocess(image)
         output = self.session.run([self.output_name], {self.input_name: tensor})[0]
         result = postprocess(output, crop, image.shape)
-        return cv2.addWeighted(image, 1 - intensity, result, intensity, 0)
+        # Keep the learned structure; moderate color drift against source chroma.
+        source_lab = cv2.cvtColor(image, cv2.COLOR_BGR2LAB)
+        stylized_lab = cv2.cvtColor(result, cv2.COLOR_BGR2LAB)
+        stylized_lab[:, :, 1:] = cv2.addWeighted(stylized_lab[:, :, 1:], 0.72, source_lab[:, :, 1:], 0.28, 0)
+        # Inject only a bounded amount of denoised luminance detail, not raw edges.
+        source_l = cv2.GaussianBlur(source_lab[:, :, 0], (3, 3), 0.65).astype(np.float32)
+        detail = np.clip(source_l - cv2.GaussianBlur(source_l, (0, 0), 2.0), -12, 12)
+        stylized_lab[:, :, 0] = np.rint(np.clip(stylized_lab[:, :, 0].astype(np.float32) + 0.28 * detail, 0, 255)).astype(np.uint8)
+        refined = cv2.cvtColor(stylized_lab, cv2.COLOR_LAB2BGR)
+        return cv2.addWeighted(image, 1 - intensity, refined, intensity, 0)
 
 
 def load_engine(enabled: bool, threads: int):

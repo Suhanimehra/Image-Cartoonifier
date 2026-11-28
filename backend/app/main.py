@@ -81,7 +81,7 @@ class RateLimiter:
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
-    app = FastAPI(title='ToonVision', version='0.3.0', description='Stateless classical and optional neural image stylization API')
+    app = FastAPI(title='ToonVision', version='0.3.2', description='Stateless classical and optional neural image stylization API')
     cv2.setNumThreads(1)
     neural, neural_status = load_engine(settings.neural_enabled, settings.neural_threads)
     neural_slot = threading.BoundedSemaphore(1)
@@ -119,18 +119,36 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get('/api/v1/capabilities')
     def capabilities():
-        return {'max_output_side': settings.max_side}
+        return {'max_output_side': settings.max_side, 'quality_options': ['fast', 'balanced', 'high']}
 
     @app.get('/api/v1/styles')
     def styles():
-        return {'styles': [{'id': key, **value} for key, value in STYLES.items()] + ([{'id': 'anime', 'label': 'Anime portrait (GAN)', 'description': 'Pretrained AnimeGANv2 portrait generator', 'parameters': ['intensity']}] if neural is not None else [])}
+        available = [{'id': key, **value} for key, value in STYLES.items()]
+        if neural is not None:
+            available.append({
+                'id': 'anime',
+                'label': 'Anime portrait (GAN)',
+                'description': 'AnimeGANv2 portrait generator with restrained color and luminance refinement. Fixed 512 px inference; export size does not add neural detail.',
+                'parameters': ['intensity'],
+                'defaults': {'colors': 20, 'intensity': 0.85, 'quality': 'balanced'},
+                'controls': {'colors': False, 'quality': False},
+            })
+        return {'styles': available}
 
     @app.get('/api/v1/models')
     def models():
         return {'models': [{'id': MODEL_ID, 'status': neural_status, 'inference_side': SIZE, 'provider': 'CPUExecutionProvider'}]}
 
     @app.post('/api/v1/process', responses={200: {'content': {'image/png': {}, 'image/jpeg': {}, 'image/webp': {}}}, 413: {'description': 'Upload too large'}, 429: {'description': 'Rate limited or busy'}})
-    def transform(image: UploadFile = File(...), style: Literal['cartoon','comic','sketch','watercolor','anime'] = Form('cartoon'), colors: int = Form(20, ge=2, le=32), intensity: float = Form(0.85, ge=0, le=1), max_side: int = Form(1024, ge=256, le=2048), output_format: Literal['png','jpeg','webp'] = Form('png')):
+    def transform(
+        image: UploadFile = File(...),
+        style: Literal['cartoon','comic','sketch','watercolor','anime'] = Form('cartoon'),
+        colors: int = Form(20, ge=2, le=32),
+        intensity: float = Form(0.85, ge=0, le=1),
+        quality: Literal['fast', 'balanced', 'high'] = Form('balanced'),
+        max_side: int = Form(1024, ge=256, le=2048),
+        output_format: Literal['png','jpeg','webp'] = Form('png'),
+    ):
         if max_side > settings.max_side:
             raise HTTPException(422, 'Requested output resolution exceeds server limit.')
         if style == 'anime' and neural is None:
@@ -148,7 +166,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if len(data) > settings.max_upload:
                 raise HTTPException(413, 'Image exceeds upload size limit.')
             decoded = decode_image(data, settings, max_side)
-            result = neural.generate(decoded, intensity) if style == 'anime' else process(decoded, style, colors, intensity)
+            result = neural.generate(decoded, intensity) if style == 'anime' else process(decoded, style, colors, intensity, quality)
             payload, mime = encode_image(result, output_format)
             extension = 'jpg' if output_format == 'jpeg' else output_format
             return Response(payload, media_type=mime, headers={
@@ -156,6 +174,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 'X-Processing-Ms': f'{(time.perf_counter()-started)*1000:.1f}',
                 'X-Engine': 'animeganv2' if style == 'anime' else 'classical',
                 'X-Inference-Side': str(SIZE) if style == 'anime' else '',
+                'X-Quality': 'fixed' if style == 'anime' else quality,
                 'X-Image-Width': str(result.shape[1]), 'X-Image-Height': str(result.shape[0]),
             })
         except ImageError as exc:

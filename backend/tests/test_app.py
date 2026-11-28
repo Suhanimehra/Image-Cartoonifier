@@ -57,7 +57,7 @@ def test_invalid_images(client, data):
     assert upload(client, data).status_code == 400
 
 
-@pytest.mark.parametrize('fields', [{'colors':33},{'intensity':1.5},{'style':'unknown'},{'output_format':'gif'},{'max_side':3000}])
+@pytest.mark.parametrize('fields', [{'colors':33},{'intensity':1.5},{'style':'unknown'},{'output_format':'gif'},{'max_side':3000},{'quality':'ultra'}])
 def test_parameter_validation(client, fields):
     assert upload(client, **fields).status_code == 422
 
@@ -65,7 +65,9 @@ def test_parameter_validation(client, fields):
 def test_health_and_frontend(client):
     assert client.get('/health/live').json()['status'] == 'ok'
     assert client.get('/health/ready').status_code == 200
-    assert len(client.get('/api/v1/styles').json()['styles']) == 4
+    styles = client.get('/api/v1/styles').json()['styles']
+    assert len(styles) == 4
+    assert all('defaults' in style and 'controls' in style for style in styles)
     assert 'ToonVision' in client.get('/').text
     assert client.get('/assets/studio.js').status_code == 200
     assert client.post('/api/v1/process').status_code == 422
@@ -142,4 +144,44 @@ def test_cartoon_soft_edges_and_determinism():
 
 def test_capabilities():
     with TestClient(create_app(Settings(max_side=1024))) as client:
-        assert client.get('/api/v1/capabilities').json() == {'max_output_side': 1024}
+        assert client.get('/api/v1/capabilities').json() == {'max_output_side': 1024, 'quality_options': ['fast', 'balanced', 'high']}
+
+
+def test_quality_header_and_capabilities(client):
+    response = upload(client, quality='high')
+    assert response.status_code == 200
+    assert response.headers['x-quality'] == 'high'
+    assert client.get('/api/v1/capabilities').json()['quality_options'] == ['fast', 'balanced', 'high']
+
+
+def test_style_specific_improvements_have_structure():
+    gradient = np.tile(np.linspace(40, 220, 80, dtype=np.uint8), (64, 1))
+    image = cv2.cvtColor(gradient, cv2.COLOR_GRAY2BGR)
+    comic = process(image, 'comic', colors=10, intensity=1)
+    sketch = process(image, 'sketch', intensity=1)
+    watercolor = process(image, 'watercolor', intensity=1)
+    assert comic.std() > 10
+    assert 20 < sketch.mean() < 245 and sketch.std() > 12
+    assert watercolor.std() > 8
+
+
+@pytest.mark.parametrize('style', ['sketch', 'watercolor'])
+def test_refined_styles_are_deterministic_and_resolution_safe(style):
+    image = np.random.default_rng(8).integers(0, 256, (540, 320, 3), dtype=np.uint8)
+    fast = process(image, style, intensity=1, quality='fast')
+    high = process(image, style, intensity=1, quality='high')
+    assert fast.shape == high.shape == image.shape
+    assert fast.dtype == high.dtype == np.uint8
+    assert not np.array_equal(fast, high)
+    assert np.array_equal(high, process(image, style, intensity=1, quality='high'))
+    assert np.array_equal(image, process(image, style, intensity=0))
+    if style == 'sketch':
+        assert np.array_equal(high[:, :, 0], high[:, :, 1])
+        assert np.array_equal(high[:, :, 1], high[:, :, 2])
+
+
+def test_graphite_retains_shadow_tones():
+    image = np.full((96, 96, 3), 220, np.uint8)
+    image[:, :48] = 35
+    result = process(image, 'sketch', intensity=1)
+    assert result[:, 64:].mean() - result[:, :32].mean() > 65

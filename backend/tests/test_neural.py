@@ -65,9 +65,12 @@ def test_disabled_neural_keeps_classical():
 def test_ready_neural_route(monkeypatch):
     monkeypatch.setattr('backend.app.main.load_engine', lambda *_: (neural.AnimeEngine(IdentitySession()), 'ready'))
     with TestClient(create_app(Settings(neural_enabled=True))) as client:
-        assert 'anime' in [s['id'] for s in client.get('/api/v1/styles').json()['styles']]
-        response = client.post('/api/v1/process', files=photo(), data={'style': 'anime'})
+        anime = next(s for s in client.get('/api/v1/styles').json()['styles'] if s['id'] == 'anime')
+        assert anime['controls']['quality'] is False
+        assert 'quality' not in anime['parameters']
+        response = client.post('/api/v1/process', files=photo(), data={'style': 'anime', 'quality': 'high'})
         assert response.status_code == 200
+        assert response.headers['x-quality'] == 'fixed'
         assert response.headers['x-engine'] == 'animeganv2'
         assert response.headers['x-inference-side'] == '512'
         assert Image.open(BytesIO(response.content)).size == (80, 64)
